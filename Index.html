@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Car Racing Game</title>
+    <style>
+        /* CSS for the game UI */
+        body {
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .game-ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+
+        .game-info-container {
+            width: 90%;
+            max-width: 400px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 2px 2px 4px #000000;
+            pointer-events: none;
+        }
+
+        .game-controls {
+            display: flex;
+            justify-content: space-around;
+            width: 90%;
+            max-width: 400px;
+            padding-bottom: 20px;
+            pointer-events: auto;
+        }
+
+        .game-button {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ffffff;
+            background-color: #ff6347;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            box-shadow: 0 5px 15px rgba(255, 99, 71, 0.4);
+            flex: 1;
+            margin: 0 10px;
+        }
+
+        .game-button:hover {
+            background-color: #e5533d;
+            transform: translateY(-3px);
+        }
+
+        .music-toggle-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background-color: #555;
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            line-height: 40px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            pointer-events: auto;
+        }
+
+        .game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            transition: opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .countdown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .countdown-text {
+            font-size: 8rem;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 0 0 20px #ff6347;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        .game-over-overlay.show, .countdown-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .game-over-text {
+            font-size: 3rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #ff6347;
+            text-shadow: 0 0 10px rgba(255, 99, 71, 0.8);
+        }
+
+        .final-score {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 600px) {
+            .game-over-text {
+                font-size: 2.5rem;
+            }
+            .final-score {
+                font-size: 1.2rem;
+            }
+            .game-button {
+                padding: 10px 20px;
+                font-size: 1rem;
+            }
+            .game-info-container {
+                font-size: 1rem;
+                top: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- three.js library import -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js library for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+
+    <!-- UI elements are separate from the 3D canvas -->
+    <div class="game-ui">
+        <div class="game-info-container">
+            <span id="scoreDisplay">: 0</span>
+            <span id="speedDisplay">: 0 km/h</span>
+        </div>
+        
+        <div class="game-controls">
+            <button id="leftButton" class="game-button"></button>
+            <button id="acceleratorButton" class="game-button"></button>
+            <button id="brakeButton" class="game-button"></button>
+            <button id="rightButton" class="game-button"></button>
+        </div>
+    </div>
+    
+    <button id="musicToggleButton" class="music-toggle-button"></button>
+    
+    <div id="countdownOverlay" class="countdown-overlay">
+        <div id="countdownText" class="countdown-text"></div>
+    </div>
+
+    <div id="gameOverOverlay" class="game-over-overlay">
+        <div class="game-over-text"> </div>
+        <div id="finalScore" class="final-score"></div>
+        <button id="restartButton" class="game-button">   </button>
+    </div>
+
+    <script>
+        // --- Game Setup (Three.js) ---
+        let scene, camera, renderer;
+        let playerCar, otherCars = [];
+        let road, roadLines = [];
+        let animationFrameId;
+
+        // Game state variables
+        let score = 0;
+        let isGameRunning = false;
+        let lastFrameTime = 0;
+        const fps = 60;
+        const frameInterval = 1000 / fps;
+        
+        const initialGameSpeed = 0;
+        let currentGameSpeed = initialGameSpeed;
+        const maxGameSpeed = 10.0;
+        const minGameSpeed = 0;
+        
+        // UI elements
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const speedDisplay = document.getElementById('speedDisplay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const finalScoreDisplay = document.getElementById('finalScore');
+        const restartButton = document.getElementById('restartButton');
+        const musicToggleButton = document.getElementById('musicToggleButton');
+        const leftButton = document.getElementById('leftButton');
+        const rightButton = document.getElementById('rightButton');
+        const acceleratorButton = document.getElementById('acceleratorButton');
+        const brakeButton = document.getElementById('brakeButton');
+        const countdownOverlay = document.getElementById('countdownOverlay');
+        const countdownText = document.getElementById('countdownText');
+
+        // Audio setup using Tone.js for reliability
+        let backgroundMusic, collisionSynth;
+        let isMusicPlaying = false;
+        
+        // Function to set up audio
+        function setupAudio() {
+            backgroundMusic = new Tone.Synth({
+                oscillator: { type: "sine" },
+                envelope: { attack: 0.05, decay: 0.1, sustain: 0.2, release: 0.5 }
+            }).toDestination();
+            
+            collisionSynth = new Tone.NoiseSynth({
+                envelope: {
+                    attack: 0.005,
+                    decay: 0.1,
+                    sustain: 0
+                }
+            }).toDestination();
+        }
+        
+        // Function to generate a random bright color
+        function getRandomColor() {
+            const colors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff, 0x00ffff, 0xffa500];
+            return colors[Math.floor(Math.random() * colors.length)];
+        }
+
+        // Function to create a more realistic car mesh
+        function createRealisticCarMesh(color) {
+            const carGroup = new THREE.Group();
+            const carColor = new THREE.Color(color);
+
+            // Main body
+            const bodyGeometry = new THREE.BoxGeometry(10, 4, 20);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: carColor, metalness: 0.8, roughness: 0.3 });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 2;
+            carGroup.add(body);
+
+            // Cabin (roof)
+            const cabinGeometry = new THREE.BoxGeometry(8, 3, 12);
+            const cabinMaterial = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.5, roughness: 0.5 });
+            const cabin = new THREE.Mesh(cabinGeometry, cabinMaterial);
+            cabin.position.y = 5.5;
+            cabin.position.z = -2;
+            carGroup.add(cabin);
+
+            // Windows
+            const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: 0.7, metalness: 0.2, roughness: 0.2 });
+            const frontWindow = new THREE.PlaneGeometry(7, 2.5);
+            const frontWindowMesh = new THREE.Mesh(frontWindow, windowMaterial);
+            frontWindowMesh.position.set(0, 6, -6);
+            frontWindowMesh.rotation.x = -Math.PI / 6;
+            carGroup.add(frontWindowMesh);
+
+            const sideWindowGeometry = new THREE.BoxGeometry(0.1, 2.5, 4);
+            const sideWindowLeft = new THREE.Mesh(sideWindowGeometry, windowMaterial);
+            sideWindowLeft.position.set(-4, 6, -2);
+            carGroup.add(sideWindowLeft);
+            const sideWindowRight = new THREE.Mesh(sideWindowGeometry, windowMaterial);
+            sideWindowRight.position.set(4, 6, -2);
+            carGroup.add(sideWindowRight);
+
+            // Wheels
+            const wheelGeometry = new THREE.CylinderGeometry(2, 2, 2, 16);
+            const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.1, roughness: 0.8 });
+            const wheelPositions = [
+                { x: 5.5, y: 1, z: 8 },
+                { x: -5.5, y: 1, z: 8 },
+                { x: 5.5, y: 1, z: -8 },
+                { x: -5.5, y: 1, z: -8 }
+            ];
+            wheelPositions.forEach(pos => {
+                const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+                wheel.rotation.x = Math.PI / 2;
+                wheel.position.set(pos.x, pos.y, pos.z);
+                carGroup.add(wheel);
+            });
+            
+            return carGroup;
+        }
+
+        // Initialize the 3D scene
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 10, 50); 
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+            
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            
+            const directionalLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight1.position.set(20, 50, 50);
+            scene.add(directionalLight1);
+
+            const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.6);
+            directionalLight2.position.set(-20, 50, -50);
+            scene.add(directionalLight2);
+        }
+
+        // Create the road and side elements
+        function createRoad() {
+            const roadGeometry = new THREE.PlaneGeometry(100, 10000);
+            const roadMaterial = new THREE.MeshBasicMaterial({ color: 0x4a4a4a });
+            road = new THREE.Mesh(roadGeometry, roadMaterial);
+            road.rotation.x = -Math.PI / 2;
+            road.position.y = 0;
+            road.position.z = -5000;
+            scene.add(road);
+            
+            const lineGeometry = new THREE.PlaneGeometry(2, 50);
+            const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            for (let i = -50; i < 50; i++) {
+                const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                line.rotation.x = -Math.PI / 2;
+                line.position.z = i * 100;
+                scene.add(line);
+                roadLines.push(line);
+            }
+
+            const treeGeometry = new THREE.ConeGeometry(5, 20, 8);
+            const treeMaterial = new THREE.MeshBasicMaterial({ color: 0x228B22 });
+            for (let i = -50; i < 50; i++) {
+                const treeLeft = new THREE.Mesh(treeGeometry, treeMaterial);
+                treeLeft.position.set(-60, 10, i * 100);
+                scene.add(treeLeft);
+                
+                const treeRight = new THREE.Mesh(treeGeometry, treeMaterial);
+                treeRight.position.set(60, 10, i * 100);
+                scene.add(treeRight);
+
+                roadLines.push(treeLeft, treeRight);
+            }
+        }
+        
+        // Reset the game
+        function resetGame() {
+            score = 0;
+            currentGameSpeed = initialGameSpeed;
+            
+            otherCars.forEach(car => scene.remove(car));
+            otherCars = [];
+
+            if (playerCar) scene.remove(playerCar);
+            playerCar = createRealisticCarMesh(0x4caf50);
+            playerCar.position.set(0, 0, 40);
+            scene.add(playerCar);
+            
+            const carCount = 5;
+            const carSpacing = 150;
+            for(let i = 0; i < carCount; i++) {
+                const car = createRealisticCarMesh(getRandomColor());
+                car.position.set(
+                    (Math.random() - 0.5) * 60,
+                    0,
+                    -100 - i * carSpacing - Math.random() * 50
+                );
+                otherCars.push(car);
+                scene.add(car);
+            }
+            
+            hideGameOver();
+        }
+        
+        // Countdown function
+        function startCountdown() {
+            countdownOverlay.classList.add('show');
+            let count = 3;
+            countdownText.textContent = count;
+            
+            const countdownInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownText.textContent = count;
+                } else {
+                    countdownText.textContent = '!';
+                    setTimeout(() => {
+                        countdownOverlay.classList.remove('show');
+                        isGameRunning = true;
+                        lastFrameTime = performance.now();
+                        animate();
+                    }, 500);
+                    clearInterval(countdownInterval);
+                }
+            }, 1000);
+        }
+
+        // Game loop
+        function animate(timestamp) {
+            if (!isGameRunning) {
+                animationFrameId = requestAnimationFrame(animate);
+                return;
+            }
+
+            const elapsed = timestamp - lastFrameTime;
+            if (elapsed > frameInterval) {
+                lastFrameTime = timestamp - (elapsed % frameInterval);
+
+                // Smoothly update game speed based on button presses
+                const accelerationRate = 0.05;
+                const brakingRate = 0.1;
+                if (acceleratorButton.pressed) {
+                    currentGameSpeed = Math.min(currentGameSpeed + accelerationRate, maxGameSpeed);
+                }
+                if (brakeButton.pressed) {
+                    currentGameSpeed = Math.max(currentGameSpeed - brakingRate, minGameSpeed);
+                }
+                
+                const playerInputSpeed = 0.8;
+                if (leftButton.pressed) {
+                    playerCar.position.x -= playerInputSpeed;
+                }
+                if (rightButton.pressed) {
+                    playerCar.position.x += playerInputSpeed;
+                }
+                
+                if (playerCar.position.x < -40) playerCar.position.x = -40;
+                if (playerCar.position.x > 40) playerCar.position.x = 40;
+
+                road.position.z += currentGameSpeed;
+                if (road.position.z > 0) {
+                    road.position.z -= 1000;
+                }
+
+                roadLines.forEach(item => {
+                    item.position.z += currentGameSpeed;
+                    if (item.position.z > 50) {
+                        item.position.z -= 1000;
+                    }
+                });
+
+                otherCars.forEach(car => {
+                    car.position.z += currentGameSpeed;
+                    if (car.position.z > 50) {
+                        car.position.z = -100 - Math.random() * 500;
+                        car.position.x = (Math.random() - 0.5) * 60;
+                        score++;
+                    }
+                });
+
+                const cameraOffset = new THREE.Vector3(0, 15, 30);
+                const carPosition = playerCar.position;
+
+                const newCameraPosition = new THREE.Vector3();
+                newCameraPosition.copy(carPosition).add(cameraOffset);
+
+                camera.position.lerp(newCameraPosition, 0.1);
+
+                camera.lookAt(carPosition.x, carPosition.y + 5, carPosition.z);
+                
+                const playerBox = new THREE.Box3().setFromObject(playerCar);
+                otherCars.forEach(car => {
+                    const carBox = new THREE.Box3().setFromObject(car);
+                    if (playerBox.intersectsBox(carBox)) {
+                        collisionSynth.triggerAttackRelease("16n");
+                        endGame();
+                    }
+                });
+
+                scoreDisplay.textContent = `: ${score}`;
+                speedDisplay.textContent = `: ${Math.round(currentGameSpeed * 20)} km/h`;
+            }
+            
+            renderer.render(scene, camera);
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // Start the game
+        function startGame() {
+            if (isGameRunning) return;
+            resetGame();
+            startCountdown();
+        }
+
+        // End the game
+        function endGame() {
+            isGameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            showGameOver();
+        }
+        
+        function showGameOver() {
+            finalScoreDisplay.textContent = ` : ${score}`;
+            gameOverOverlay.classList.add('show');
+        }
+
+        function hideGameOver() {
+            gameOverOverlay.classList.remove('show');
+        }
+
+        function playMusic() {
+            if (!isMusicPlaying) {
+                backgroundMusic.triggerAttackRelease("C4", "8n");
+                backgroundMusic.triggerAttackRelease("D4", "8n", "+0.2");
+                backgroundMusic.triggerAttackRelease("E4", "8n", "+0.4");
+                isMusicPlaying = true;
+                musicToggleButton.textContent = '';
+            }
+        }
+        
+        function stopMusic() {
+            if (isMusicPlaying) {
+                Tone.Transport.stop();
+                isMusicPlaying = false;
+                musicToggleButton.textContent = '';
+            }
+        }
+
+        // Event listener
